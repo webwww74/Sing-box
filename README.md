@@ -44,7 +44,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/webwww74/sing-box/main/sing-bo
 ```
 bash <(curl -Ls https://raw.githubusercontent.com/webwww74/sing-box/main/sing-box-vm.sh)
 ```
-## VPS一键四协议安装脚本for debian13(guess)
+## VPS一键四协议安装脚本NO-nginx-vm-daemon
 ```
 bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/main/sb-guess.sh)
 ```
