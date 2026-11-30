@@ -61,6 +61,11 @@ bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/main/vless-a
 ```
 bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/main/vless-argo-clean.sh)
 ```
+## VPS一键vless-argo议纯洁安装脚本-PASS-sup
+```
+bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/refs/heads/main/vless-argo-clean-supervise.sh)
+```
+
 ## ssh综合工具箱一键脚本
 ```
 curl -fsSL https://raw.githubusercontent.com/eooce/ssh_tool/main/ssh_tool.sh -o ssh_tool.sh && chmod +x ssh_tool.sh && ./ssh_tool.sh
