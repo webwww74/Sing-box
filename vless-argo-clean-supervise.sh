@@ -684,6 +684,9 @@ EOF
 # vless-argo-clean cloudflared - Alpine OpenRC service with supervise-daemon
 # 进程死了自动拉起（respawn），每 60 秒检查隧道注册，丢了也自动重启
 # 安装：cp vless-argo-clean-cloudflared.init /etc/init.d/vless-argo-clean-cloudflared && chmod +x /etc/init.d/vless-argo-clean-cloudflared && rc-service vless-argo-clean-cloudflared restart
+# v2 (2026-12-05)：跟 argo.init 同一个坑——cloudflared 日志全走 stderr，
+# 原版 error_log 分到 cloudflared.err，健康检查在 cloudflared.log 里永远找不到信号；
+# 现两路都写 cloudflared.log，启动时先清日志。
 # 非默认安装目录时，把下面路径里的 __INSTALL_DIR__ 换成实际目录
 
 description="cloudflared vless-argo-clean"
@@ -700,11 +703,18 @@ respawn_max=0
 respawn_period=60
 
 # 日志仍写原来的 cloudflared.log，安装脚本从这里取临时域名，别改路径
+# cloudflared 的日志全走 stderr，stdout 是空的，所以 error_log 必须也指向
+# cloudflared.log（两路都用 O_APPEND 打开，不会互相覆盖）
 output_log="__INSTALL_DIR__/cloudflared.log"
-error_log="__INSTALL_DIR__/cloudflared.err"
+error_log="__INSTALL_DIR__/cloudflared.log"
 
 healthcheck_timer=60
 healthcheck_delay=30
+
+start_pre() {
+    # 每次启动先清日志：supervise-daemon 是 O_APPEND 写日志，不清会越积越长
+    : > __INSTALL_DIR__/cloudflared.log
+}
 
 healthcheck() {
     # 固定隧道注册成功会写 "Registered tunnel connection"，
