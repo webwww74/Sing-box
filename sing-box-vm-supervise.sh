@@ -519,6 +519,13 @@ EOF
 # argo (Cloudflare Tunnel) - Alpine OpenRC service with supervise-daemon
 # 进程死了自动拉起（respawn），每 60 秒检查隧道域名，丢了也自动重启
 # 安装：cp argo.init /etc/init.d/argo && chmod +x /etc/init.d/argo && rc-service argo restart
+# v3 (2026-12-05)：修固定隧道不通——安装脚本切固定隧道时往 command_args 里写
+# -c '...'（那是给 /bin/sh 用的），supervise 版 command 是 argo 本体，吃不了 -c，
+# 进程一起就退出；健康检查也只认 trycloudflare.com，固定隧道永远通不过。
+# 现固定隧道写直通形式，健康检查同时认 Registered tunnel connection。
+# v2 (2026-12-05)：修 supervise 版 argo 不通——cloudflared 的日志全走 stderr，
+# 原版 output_log 只接 stdout（空的），域名进了 argo.err，get_info() 和健康检查
+# 在 argo.log 里永远找不到域名；现两路都写 argo.log，并每次启动先清日志。
 
 description="Cloudflare Tunnel"
 supervisor=supervise-daemon
@@ -534,18 +541,31 @@ respawn_delay=5
 respawn_max=0
 respawn_period=60
 
-# 日志仍写原来的 /etc/sing-box/argo.log（不是 output_log 默认位置），
-# 安装脚本的 get_info() 靠 grep 这个文件取 trycloudflare 域名，别改路径
+# cloudflared 的日志（包括 trycloudflare.com 域名）全部走 stderr，
+# stdout 是空的。原版 `> argo.log 2>&1` 是两路都进同一个文件，
+# 所以 error_log 必须也指向 argo.log，否则 get_info() 和健康检查
+# 永远在 argo.log 里找不到域名。两路都用 O_APPEND 打开，
+# 写同一个文件不会互相覆盖。
 output_log="/etc/sing-box/argo.log"
-error_log="/etc/sing-box/argo.err"
+error_log="/etc/sing-box/argo.log"
 
 healthcheck_timer=60
 healthcheck_delay=30
 
+start_pre() {
+    # 每次启动先清日志，跟原版 `> argo.log` 的行为一致：
+    # supervise-daemon 是 O_APPEND 写日志，不清的话重启后旧隧道域名
+    # 还在文件里，get_info() 会取到已失效的旧域名
+    : > /etc/sing-box/argo.log
+}
+
 healthcheck() {
-    # argo 隧道建好后会在日志里写出 trycloudflare.com 域名
-    # （这也是安装脚本判断 argo 是否正常的方法）
-    grep -q 'trycloudflare.com' /etc/sing-box/argo.log
+    # 隧道建好后日志里会有连接成功的标志：
+    # 临时隧道：trycloudflare.com 域名（安装脚本也靠这个取域名）
+    # 固定隧道：Registered tunnel connection（cloudflared 连上边缘节点时打的）
+    grep -qE 'trycloudflare\.com|Registered tunnel connection' /etc/sing-box/argo.log && return 0
+    # 刚启动、标志还没打进日志时给 5 分钟宽限，避免启动慢被误杀
+    [ -f /run/argo.pid ] && [ -n "$(find /run/argo.pid -mmin -5 2>/dev/null)" ]
 }
 EOF
 
@@ -1347,7 +1367,7 @@ ingress:
 EOF
 
                 if command_exists rc-service 2>/dev/null; then
-                    sed -i '/^command_args=/c\command_args="-c '\''/etc/sing-box/argo tunnel --edge-ip-version auto --config /etc/sing-box/tunnel.yml run 2>&1'\''"' /etc/init.d/argo
+                    sed -i '/^command_args=/c\command_args="tunnel --edge-ip-version auto --config /etc/sing-box/tunnel.yml run"' /etc/init.d/argo
                 else
                     sed -i '/^ExecStart=/c ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --edge-ip-version auto --config /etc/sing-box/tunnel.yml run 2>&1"' /etc/systemd/system/argo.service
                 fi
@@ -1357,7 +1377,7 @@ EOF
 
             elif [[ $argo_auth =~ ^[A-Z0-9a-z=]{120,250}$ ]]; then
                 if command_exists rc-service 2>/dev/null; then
-                    sed -i "/^command_args=/c\command_args=\"-c '/etc/sing-box/argo tunnel --edge-ip-version auto --no-autoupdate --protocol http2 run --token $argo_auth 2>&1'\"" /etc/init.d/argo
+                    sed -i "/^command_args=/c\command_args=\"tunnel --edge-ip-version auto --no-autoupdate --protocol http2 run --token $argo_auth\"" /etc/init.d/argo
                 else
 
                     sed -i '/^ExecStart=/c ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --edge-ip-version auto --no-autoupdate --protocol http2 run --token '$argo_auth' 2>&1"' /etc/systemd/system/argo.service
