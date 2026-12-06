@@ -444,7 +444,7 @@ After=network.target
 Type=simple
 NoNewPrivileges=yes
 TimeoutStartSec=0
-ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --url http://localhost:8001 --no-autoupdate --edge-ip-version auto --protocol http2 > /etc/sing-box/argo.log 2>&1"
+ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --url http://localhost:8001 --no-autoupdate --edge-ip-version auto > /etc/sing-box/argo.log 2>&1"
 Restart=on-failure
 RestartSec=5s
 
@@ -467,6 +467,7 @@ EOF
 }
 # 适配alpine 守护进程
 # 修改 2026-11-30：改用 supervise-daemon 守护，进程挂了自动拉起 + 健康检查
+# 修改 2026-12-06：去掉 --protocol http2（TCP 7844 被挡、QUIC 通，让 cloudflared 自动选协议）
 # （原版 command_background=true 无守护，服务挂了不会自己起来）
 alpine_openrc_services() {
     cat > /etc/init.d/sing-box << 'EOF'
@@ -534,7 +535,7 @@ supervisor=supervise-daemon
 # 守护盯的是 sh，改成这样 supervise-daemon 才盯得住 argo 自己，
 # rc-service argo stop 的信号也不会被 sh 拦住
 command="/etc/sing-box/argo"
-command_args="tunnel --url http://localhost:8001 --no-autoupdate --edge-ip-version auto --protocol http2"
+command_args="tunnel --url http://localhost:8001 --no-autoupdate --edge-ip-version auto"
 pidfile="/run/argo.pid"
 
 respawn_delay=5
@@ -1356,7 +1357,6 @@ manage_argo() {
                 cat > ${work_dir}/tunnel.yml << EOF
 tunnel: $(cut -d\" -f12 <<< "$argo_auth")
 credentials-file: ${work_dir}/tunnel.json
-protocol: http2
                                            
 ingress:
   - hostname: $ArgoDomain
@@ -1377,10 +1377,10 @@ EOF
 
             elif [[ $argo_auth =~ ^[A-Z0-9a-z=]{120,250}$ ]]; then
                 if command_exists rc-service 2>/dev/null; then
-                    sed -i "/^command_args=/c\command_args=\"tunnel --edge-ip-version auto --no-autoupdate --protocol http2 run --token $argo_auth\"" /etc/init.d/argo
+                    sed -i "/^command_args=/c\command_args=\"tunnel --edge-ip-version auto --no-autoupdate run --token $argo_auth\"" /etc/init.d/argo
                 else
 
-                    sed -i '/^ExecStart=/c ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --edge-ip-version auto --no-autoupdate --protocol http2 run --token '$argo_auth' 2>&1"' /etc/systemd/system/argo.service
+                    sed -i '/^ExecStart=/c ExecStart=/bin/sh -c "/etc/sing-box/argo tunnel --edge-ip-version auto --no-autoupdate run --token '$argo_auth' 2>&1"' /etc/systemd/system/argo.service
                 fi
                 restart_argo
                 sleep 1 
