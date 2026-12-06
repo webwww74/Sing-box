@@ -46,7 +46,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/webwww74/sing-box/main/sing-bo
 ```
 ## VPS一键四协议安装脚本NO-nginx-vm-daemon
 ```
-bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/refs/heads/main/sing-box-vm-supervise.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/webwww74/Sing-box/main/sing-box-vm-supervise.sh)
 ```
 ## vps带端口变量运行示列
 PORT=开放的端口 确保后面3个端口可用 CFIP为优选IP或优选域名，CFPORT为优选ip或优选域名对应的端口
